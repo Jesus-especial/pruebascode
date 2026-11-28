@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudMiner — Panel de operaciones</title>
+<style>
+  :root{
+    --bg:#08090d;
+    --bg2:#0d0f15;
+    --panel:rgba(255,255,255,.035);
+    --panel2:rgba(255,255,255,.055);
+    --border:rgba(255,255,255,.09);
+    --txt:#e7e9f0;
+    --muted:#878da0;
+    --green:#4ade80;
+    --cyan:#38bdf8;
+    --amber:#fbbf24;
+    --red:#f87171;
+    --violet:#a78bfa;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(900px 500px at 12% -10%, rgba(74,222,128,.10), transparent 60%),
+      radial-gradient(800px 500px at 92% 0%, rgba(56,189,248,.10), transparent 60%),
+      var(--bg);
+    color:var(--txt);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;
+    font-size:14px;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  .hidden{display:none !important}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+  /* ---------- overlay setup ---------- */
+  .overlay{
+    position:fixed;inset:0;z-index:50;
+    display:grid;place-items:center;
+    background:rgba(6,7,10,.82);
+    backdrop-filter:blur(14px);
+    padding:24px;
+  }
+  .setup-card{
+    width:min(520px,100%);
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
+    border:1px solid var(--border);
+    border-radius:24px;
+    padding:32px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+  .logo{
+    width:38px;height:38px;border-radius:11px;
+    background:linear-gradient(135deg,var(--green),var(--cyan));
+    display:grid;place-items:center;color:#04120a;font-weight:800;font-size:18px;
+    box-shadow:0 0 24px rgba(74,222,128,.35);
+  }
+  .brand h2{font-size:16px;letter-spacing:.3px}
+  .brand span{font-size:11px;color:var(--muted);display:block;font-weight:400}
+  .setup-card h1{font-size:24px;margin-bottom:6px;letter-spacing:-.4px}
+  .setup-card > p{color:var(--muted);font-size:13px;margin-bottom:24px;line-height:1.5}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px;font-weight:600;letter-spacing:.2px}
+  .field input[type=text],.field select{
+    width:100%;padding:11px 13px;border-radius:11px;
+    background:rgba(0,0,0,.45);border:1px solid var(--border);
+    color:var(--txt);font-size:13px;font-family:inherit;outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .field input[type=text]:focus,.field select:focus{
+    border-color:rgba(74,222,128,.5);box-shadow:0 0 0 3px rgba(74,222,128,.12);
+  }
+  .field input[type=range]{width:100%;accent-color:var(--green)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .btn{
+    border:1px solid var(--border);background:var(--panel2);color:var(--txt);
+    padding:10px 16px;border-radius:11px;font-size:13px;font-weight:600;
+    cursor:pointer;font-family:inherit;transition:.15s;display:inline-flex;
+    align-items:center;gap:7px;white-space:nowrap;
+  }
+  .btn:hover{background:rgba(255,255,255,.1);transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  .btn.primary{
+    background:linear-gradient(135deg,var(--green),#22c55e);
+    color:#04120a;border-color:transparent;
+    box-shadow:0 8px 28px rgba(74,222,128,.28);
+  }
+  .btn.primary:hover{box-shadow:0 10px 34px rgba(74,222,128,.42)}
+  .btn.danger{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.35);color:#fca5a5}
+  .btn.wide{width:100%;justify-content:center;padding:13px;font-size:14px;margin-top:8px}
+
+  /* ---------- app ---------- */
+  .app{display:flex;flex-direction:column;height:100vh}
+  header{
+    display:flex;align-items:center;gap:14px;
+    padding:14px 20px;border-bottom:1px solid var(--border);
+    background:rgba(10,11,16,.7);backdrop-filter:blur(12px);
+    flex-shrink:0;
+  }
+  .status-pill{
+    display:flex;align-items:center;gap:7px;
+    padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;
+    letter-spacing:.6px;text-transform:uppercase;
+    background:rgba(74,222,128,.12);color:var(--green);
+    border:1px solid rgba(74,222,128,.3);
+  }
+  .status-pill.paused{background:rgba(251,191,36,.12);color:var(--amber);border-color:rgba(251,191,36,.3)}
+  .status-pill.stopped{background:rgba(248,113,113,.12);color:var(--red);border-color:rgba(248,113,113,.3)}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+  .spacer{flex:1}
+  .meta{font-size:11px;color:var(--muted);text-align:right;line-height:1.45}
+  .meta b{color:var(--txt);font-weight:600;font-family:ui-monospace,monospace;font-size:11px}
+
+  main{
+    flex:1;overflow-y:auto;padding:18px 20px 24px;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+  .stat{
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:var(--radius);padding:14px 16px;position:relative;overflow:hidden;
+  }
+  .stat::after{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:var(--accent,var(--green));opacity:.85;
+  }
+  .stat .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:700;margin-bottom:8px}
+  .stat .v{font-size:22px;font-weight:700;letter-spacing:-.5px;line-height:1.1}
+  .stat .s{font-size:11px;color:var(--muted);margin-top:5px}
+  .grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .card{
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:var(--radius);padding:16px;overflow:hidden;
+  }
+  .card h3{
+    font-size:11px;text-transform:uppercase;letter-spacing:.8px;
+    color:var(--muted);font-weight:700;margin-bottom:14px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  canvas{width:100%;height:170px;display:block}
+  .bar-track{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:10px 0}
+  .bar-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--amber),var(--green));transition:width .25s}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.06)}
+  .kv:last-child{border:0}
+  .kv span:first-child{color:var(--muted)}
+  .kv span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+
+  .workers{display:flex;flex-direction:column;gap:8px;max-height:290px;overflow-y:auto;padding-right:4px}
+  .worker{
+    display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;
+    background:rgba(255,255,255,.03);border:1px solid var(--border);
+    border-radius:11px;padding:9px 12px;font-size:12px;
+  }
+  .worker .st{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .worker.running .st{background:var(--green);box-shadow:0 0 10px rgba(74,222,128,.7)}
+  .worker.degraded .st{background:var(--amber);box-shadow:0 0 10px rgba(251,191,36,.7)}
+  .worker.pending .st{background:var(--cyan)}
+  .worker.restarting .st{background:var(--red)}
+  .worker .name{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--txt)}
+  .worker .name small{color:var(--muted);display:block;font-size:10px;margin-top:2px}
+  .worker .right{text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)}
+  .worker .right b{color:var(--txt);font-size:12px;display:block}
+  .temp{height:3px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:5px;overflow:hidden}
+  .temp i{display:block;height:100%;background:var(--green);transition:width .3s,background .3s}
+
+  .log{font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.75;max-height:290px;overflow-y:auto;color:var(--muted)}
+  .log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .log .t{color:#4b5163;margin-right:7px}
+  .log .ok{color:var(--green)}
+  .log .warn{color:var(--amber)}
+  .log .bad{color:var(--red)}
+  .log .info{color:var(--cyan)}
+  .log .block{color:var(--violet);font-weight:700}
+
+  footer{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 20px;border-top:1px solid var(--border);
+    background:rgba(10,11,16,.7);backdrop-filter:blur(12px);flex-shrink:0;
+  }
+  .speed{display:flex;gap:4px;background:rgba(0,0,0,.4);padding:4px;border-radius:10px;border:1px solid var(--border)}
+  .speed button{
+    border:0;background:transparent;color:var(--muted);font-weight:700;font-size:11px;
+    padding:6px 10px;border-radius:7px;cursor:pointer;font-family:inherit;transition:.15s;
+  }
+  .speed button.on{background:var(--panel2);color:var(--txt)}
+  .speed button:hover{color:var(--txt)}
+
+  .toasts{position:fixed;right:18px;bottom:18px;z-index:80;display:flex;flex-direction:column;gap:9px}
+  .toast{
+    background:rgba(20,22,30,.96);border:1px solid var(--border);
+    border-left:3px solid var(--cyan);
+    padding:11px 15px;border-radius:11px;font-size:12.5px;
+    box-shadow:0 12px 34px rgba(0,0,0,.55);
+    animation:slideIn .25s ease;max-width:320px;
+  }
+  .toast.ok{border-left-color:var(--green)}
+  .toast.warn{border-left-color:var(--amber)}
+  .toast.bad{border-left-color:var(--red)}
+  @keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+
+  .modal{
+    position:fixed;inset:0;z-index:70;display:grid;place-items:center;
+    background:rgba(6,7,10,.85);backdrop-filter:blur(12px);padding:24px;
+  }
+  .modal-card{
+    width:min(460px,100%);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+    border:1px solid var(--border);border-radius:22px;padding:28px;
+    box-shadow:0 30px 80px rgba(0,0,0,.65);
+  }
+  .modal-card h2{font-size:20px;margin-bottom:4px}
+  .modal-card > p{color:var(--muted);font-size:12.5px;margin-bottom:20px}
+  .modal-card .kv{padding:8px 0;font-size:13px}
+  .modal-card .kv span:last-child{font-size:14px}
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:99px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP ============ -->
+<div id="setup" class="overlay">
+  <div class="setup-card">
+    <div class="brand">
+      <div class="logo">C</div>
+      <div>
+        <h2>CloudMiner</h2>
+        <span>Panel de operaciones · simulación</span>
+      </div>
+    </div>
+    <h1>Nueva operación</h1>
+    <p>Configura la flota y lanza la sesión. Todo se ejecuta en local, sin conexión a pools reales.</p>
+
+    <div class="field">
+      <label>Dirección de wallet</label>
+      <input id="inWallet" type="text" spellcheck="false" value="4A8xK2mQvR7tLpZ3nB6yWcD9fHsJ1gUeTiAoPkMxNrVbCyQdLzSwEuGhFjKtMnPqRsTuVwXyZaBcDeFgHiJkLmNoPqRsTuVwX">
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Pool</label>
+        <select id="inPool">
+          <option>pool.supportxmr.com:3333</option>
+          <option>pool.hashvault.pro:3333</option>
+          <option>xmrpool.eu:3333</option>
+          <option>moneroocean.stream:10001</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Región base</label>
+        <select id="inRegion">
+          <option value="eu-west-3">eu-west-3</option>
+          <option value="us-east-1">us-east-1</option>
+          <option value="ap-south-1">ap-south-1</option>
+          <option value="sa-east-1">sa-east-1</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Workers iniciales · <b id="wVal">6</b></label>
+      <input id="inWorkers" type="range" min="1" max="12" value="6">
+    </div>
+
+    <button id="btnStart" class="btn primary wide">▶ Iniciar operación</button>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="app hidden">
+  <header>
+    <div class="logo" style="width:32px;height:32px;font-size:15px;border-radius:9px">C</div>
+    <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusTxt">Minando</span></div>
+    <div class="spacer"></div>
+    <div class="meta">
+      <div>uptime <b id="uptime">00:00:00</b></div>
+      <div>algo <b>rx/0</b> · workers <b id="wCount">0</b></div>
+    </div>
+    <button class="btn" id="btnPause">⏸ Pausar</button>
+    <button class="btn danger" id="btnStop">■ Detener</button>
+  </header>
+
+  <main>
+    <section class="stats">
+      <div class="stat" style="--accent:var(--green)">
+        <div class="k">Hashrate</div>
+        <div class="v num" id="mHash">0 H/s</div>
+        <div class="s" id="mHashSub">flota en arranque</div>
+      </div>
+      <div class="stat" style="--accent:var(--cyan)">
+        <div class="k">Shares</div>
+        <div class="v num" id="mShares">0</div>
+        <div class="s" id="mSharesSub">0 rechazados</div>
+      </div>
+      <div class="stat" style="--accent:var(--violet)">
+        <div class="k">Bloques</div>
+        <div class="v num" id="mBlocks">0</div>
+        <div class="s">altura <span id="mHeight" class="num">0</span></div>
+      </div>
+      <div class="stat" style="--accent:var(--green)">
+        <div class="k">Minado</div>
+        <div class="v num" id="mXmr">0.000000</div>
+        <div class="s" id="mUsd">$0.00</div>
+      </div>
+      <div class="stat" style="--accent:var(--amber)">
+        <div class="k">Factura</div>
+        <div class="v num" id="mCost">$0.00</div>
+        <div class="s" id="mCostH">$0.000/h</div>
+      </div>
+      <div class="stat" style="--accent:var(--red)">
+        <div class="k">Margen</div>
+        <div class="v num" id="mMargin">$0.00</div>
+        <div class="s">ganancia − factura</div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h3>Hashrate en vivo <span id="chartPeak" class="num" style="color:var(--muted)">pico 0</span></h3>
+        <canvas id="chart"></canvas>
+      </div>
+      <div class="card">
+        <h3>Bloque actual</h3>
+        <div class="kv"><span>Altura</span><span id="bHeight" class="num">0</span></div>
+        <div class="kv"><span>Dificultad</span><span id="bDiff" class="num">0</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bBar"></div></div>
+        <div class="kv"><span>Progreso</span><span id="bProg" class="num">0.0%</span></div>
+        <div class="kv"><span>Recompensa</span><span>0.600 XMR</span></div>
+        <div class="kv"><span>Estado</span><span id="bState">buscando</span></div>
+      </div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h3>Flota <span style="display:flex;gap:6px">
+          <button class="btn" id="btnAdd" style="padding:4px 9px;font-size:11px">+ worker</button>
+          <button class="btn" id="btnDel" style="padding:4px 9px;font-size:11px">− worker</button>
+        </span></h3>
+        <div class="workers" id="workers"></div>
+      </div>
+      <div class="card">
+        <h3>Registro de eventos</h3>
+        <div class="log" id="log"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span style="font-size:11px;color:var(--muted);font-weight:600">Velocidad</span>
+    <div class="speed" id="speedBox">
+      <button data-s="1" class="on">1×</button>
+      <button data-s="2">2×</button>
+      <button data-s="4">4×</button>
+      <button data-s="8">8×</button>
+    </div>
+    <div class="spacer"></div>
+    <span style="font-size:11px;color:var(--muted)" id="footPool"></span>
+  </footer>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- ============ MODAL RESUMEN ============ -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <h2>Sesión finalizada</h2>
+    <p>Resumen de la operación simulada.</p>
+    <div class="kv"><span>Duración</span><span id="rTime" class="num">00:00:00</span></div>
+    <div class="kv"><span>Hashrate medio</span><span id="rRate" class="num">0 H/s</span></div>
+    <div class="kv"><span>Shares aceptados</span><span id="rShares" class="num">0</span></div>
+    <div class="kv"><span>Bloques</span><span id="rBlocks" class="num">0</span></div>
+    <div class="kv"><span>XMR minado</span><span id="rXmr" class="num">0.000000</span></div>
+    <div class="kv"><span>Factura</span><span id="rCost" class="num">$0.00</span></div>
+    <div class="kv"><span>Margen</span><span id="rMargin" class="num">$0.00</span></div>
+    <button class="btn primary wide" id="btnAgain">Nueva sesión</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = s => document.querySelector(s);
+  const REGIONES = ["us-east-1","eu-west-3","ap-south-1","sa-east-1","us-west-2","eu-central-1","ap-northeast-1"];
+  const TIPOS = [
+    { tipo:"g5.xlarge",    costo:1.006, base:780 },
+    { tipo:"c6i.4xlarge",  costo:0.680, base:520 },
+    { tipo:"g4dn.2xlarge", costo:0.752, base:610 },
+    { tipo:"c7g.8xlarge",
+    { tipo:"c7g.8xlarge",  costo:1.088, base:940 },
+    { tipo:"m6i.2xlarge",  costo:0.384, base:300 },
+    { tipo:"c6a.8xlarge",  costo:1.224, base:880 },
+    { tipo:"r7g.4xlarge",  costo:0.856, base:700 },
+  ];
+  const PRECIO_XMR = 158.40;
+  const RECOMPENSA = 0.6;
+  const SPARK = "▁▂▃▄▅▆▇█";
+
+  const S = {
+    activo: false,
+    pausado: false,
+    fin: false,
+    inicio: 0,
+    pausaAcum: 0,
+    pausaDesde: 0,
+    speed: 1,
+    frame: 0,
+    workers: [],
+    log: [],
+    hist: new Array(120).fill(0),
+    sharesOk: 0,
+    sharesBad: 0,
+    altura: 3284119,
+    diff: 214000,
+    prog: 0,
+    xmr: 0,
+    coste: 0,
+    bloques: 0,
+    wallet: "",
+    pool: "",
+    region: "",
+    toasts: 0,
+  };
+
+  const rnd = (a, b) => Math.random() * (b - a) + a;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const hex = n => Array.from({ length: n }, () => (~~(Math.random() * 16)).toString(16)).join("");
+  const fmt = n => n.toLocaleString("es-ES");
+  const usd = n => "$" + n.toFixed(2);
+
+  function reloj(ms) {
+    const s = Math.floor(ms / 1000);
+    return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
+      .map(v => String(v).padStart(2, "0")).join(":");
+  }
+
+  function uptimeMs() {
+    if (!S.inicio) return 0;
+    const base = S.pausado ? S.pausaDesde : Date.now();
+    return base - S.inicio - S.pausaAcum;
+  }
+
+  /* ---------------- toasts ---------------- */
+  function toast(txt, tipo = "info") {
+    const el = document.createElement("div");
+    el.className = "toast " + tipo;
+    el.textContent = txt;
+    $("#toasts").appendChild(el);
+    S.toasts++;
+    setTimeout(() => {
+      el.style.opacity = "0";
+      el.style.transform = "translateX(30px)";
+      el.style.transition = ".25s";
+      setTimeout(() => el.remove(), 260);
+    }, 3200);
+  }
+
+  /* ---------------- log ---------------- */
+  function log(canal, txt, clase = "") {
+    const t = new Date().toTimeString().slice(0, 8);
+    S.log.push({ t, canal, txt, clase });
+    if (S.log.length > 400) S.log.shift();
+    pintarLog();
+  }
+
+  function pintarLog() {
+    const box = $("#log");
+    const frag = document.createDocumentFragment();
+    S.log.slice(-120).forEach(l => {
+      const d = document.createElement("div");
+      d.innerHTML = `<span class="t">${l.t}</span><span class="${l.clase}">[${l.canal}] ${l.txt}</span>`;
+      frag.appendChild(d);
+    });
+    box.replaceChildren(frag);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------------- workers ---------------- */
+  function nuevoWorker() {
+    const t = TIPOS[Math.floor(Math.random() * TIPOS.length)];
+    return {
+      id: Math.random().toString(16).slice(2, 10),
+      region: REGIONES[Math.floor(Math.random() * REGIONES.length)],
+      tipo: t.tipo,
+      costo: t.costo,
+      base: t.base,
+      estado: "pending",
+      temp: rnd(38, 52),
+      hr: 0,
+      arranque: Date.now() + rnd(600, 3500),
+    };
+  }
+
+  function vivos() {
+    return S.workers.filter(w => w.estado === "running" || w.estado === "degraded");
+  }
+
+  const hrTotal = () => vivos().reduce((a, w) => a + w.hr, 0);
+  const costeHora = () => vivos().reduce((a, w) => a + w.costo, 0);
+
+  function pintarWorkers() {
+    const box = $("#workers");
+    const frag = document.createDocumentFragment();
+    S.workers.forEach(w => {
+      const d = document.createElement("div");
+      d.className = "worker " + w.estado;
+      const pct = clamp((w.temp - 30) / 70 * 100, 0, 100);
+      const col = w.temp > 88 ? "var(--red)" : w.temp > 76 ? "var(--amber)" : "var(--green)";
+      const etiqueta = {
+        pending: "arrancando", running: "minando",
+        degraded: "throttling", restarting: "reinicio",
+      }[w.estado] || w.estado;
+      d.innerHTML = `
+        <span class="st"></span>
+        <div>
+          <div class="name">${w.tipo}<small>${w.region} · ${etiqueta}</small></div>
+          <div class="temp"><i style="width:${pct}%;background:${col}"></i></div>
+        </div>
+        <div class="right"><b>${fmt(Math.round(w.hr))} H/s</b>${Math.round(w.temp)}°C · $${w.costo.toFixed(3)}/h</div>`;
+      frag.appendChild(d);
+    });
+    box.replaceChildren(frag);
+    $("#wCount").textContent = S.workers.length;
+  }
+
+  /* ---------------- simulación ---------------- */
+  function tick(dt) {
+    S.frame++;
+    const ahora = Date.now();
+
+    S.workers.forEach(w => {
+      if (w.estado === "pending" && ahora >= w.arranque) {
+        w.estado = "running";
+        log("cloud", `${w.tipo} en ${w.region} → running`, "info");
+      }
+      if (w.estado === "running") {
+        w.hr = w.base * rnd(0.86, 1.14);
+        w.temp += rnd(-0.55, 0.85);
+        if (w.temp > 88) {
+          w.estado = "degraded";
+          log("térmica", `${w.region} ${w.temp.toFixed(0)}°C → throttling`, "warn");
+        }
+      } else if (w.estado === "degraded") {
+        w.hr = w.base * 0.45 * rnd(0.8, 1.1);
+        w.temp += rnd(-1.3, 0.35);
+        if (w.temp < 74) {
+          w.estado = "running";
+          log("térmica", `${w.region} normalizada`, "ok");
+        } else if (w.temp > 96) {
+          w.estado = "restarting";
+          w.hr = 0;
+          w.arranque = ahora + rnd(3000, 7000);
+          log("cloud", `${w.region} reinicio por temperatura`, "bad");
+          setTimeout(() => {
+            if (w.estado === "restarting") {
+              w.estado = "pending";
+              w.temp = 45;
+            }
+          }, 3000);
+        }
+      }
+    });
+
+    const hr = hrTotal();
+    S.hist.push(hr);
+    S.hist.shift();
+    S.coste += costeHora() * dt / 3600;
+
+    if (hr > 0 && Math.random() < (hr / 9000) * dt * 60) {
+      if (Math.random() < 0.965) {
+        S.sharesOk++;
+        log("share", `aceptado (dif ${fmt(S.diff)}) ${hex(16)}…`, "ok");
+      } else {
+        S.sharesBad++;
+        log("share", `rechazado: stale ${hex(16)}…`, "bad");
+      }
+    }
+
+    if (hr > 0) {
+      S.prog += (hr / 24000) * dt * 60;
+      if (S.prog >= 100) {
+        S.prog = 0;
+        S.bloques++;
+        S.altura++;
+        S.xmr += RECOMPENSA * rnd(0.92, 1.08);
+        S.diff = Math.round(S.diff * rnd(0.94, 1.07));
+        log("bloque", `BLOQUE ${fmt(S.altura)} encontrado +${RECOMPENSA} XMR`, "block");
+        toast(`Bloque ${fmt(S.altura)} encontrado · +0.6 XMR`, "ok");
+      }
+    }
+
+    if (S.frame % 90 === 0) log("pool", `job actualizado altura ${fmt(S.altura)}`, "info");
+    if (S.frame % 140 === 0) log("facturación", `consumo acumulado ${usd(S.coste)}`, "warn");
+    if (S.frame % 240 === 0 && S.workers.length < 12) {
+      S.workers.push(nuevoWorker());
+      log("cloud", "autoescalado: nueva instancia solicitada", "info");
+      toast("Autoescalado: worker añadido", "warn");
+    }
+  }
+
+  /* ---------------- gráfico ---------------- */
+  function dibujar() {
+    const cv = $("#chart");
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * dpr || cv.height !== h * dpr) {
+      cv.width = w * dpr;
+      cv.height = h * dpr;
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    const max = Math.max(...S.hist, 1000);
+    $("#chartPeak").textContent = "pico " + fmt(Math.round(max));
+
+    g.strokeStyle = "rgba(255,255,255,.06)";
+    g.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const y = (h / 4) * i;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    }
+
+    const paso = w / (S.hist.length - 1);
+    const pts = S.hist.map((v, i) => [i * paso, h - (v / max) * (h - 12) - 4]);
+
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(74,222,128,.35)");
+    grad.addColorStop(1, "rgba(74,222,128,0)");
+    g.beginPath();
+    g.moveTo(0, h);
+    pts.forEach(([x, y]) => g.lineTo(x, y));
+    g.lineTo(w, h);
+    g.closePath();
+    g.fillStyle = grad;
+    g.fill();
+
+    g.beginPath();
+    pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.strokeStyle = "#4ade80";
+    g.lineWidth = 2;
+    g.lineJoin = "round";
+    g.stroke();
+
+    const [lx, ly] = pts[pts.length - 1];
+    g.beginPath();
+    g.arc(lx, ly, 3.5, 0, Math.PI * 2);
+    g.fillStyle = "#4ade80";
+    g.fill();
+  }
+
+  /* ---------------- render ---------------- */
+  function render() {
+    const hr = hrTotal();
+    const ganado = S.xmr * PRECIO_XMR;
+    const margen = ganado - S.coste;
+
+    $("#uptime").textContent = reloj(uptimeMs());
+    $("#mHash").textContent = fmt(Math.round(hr)) + " H/s";
+    $("#mHashSub").textContent = `${vivos().length} de ${S.workers.length} activos`;
+    $("#mShares").textContent = fmt(S.sharesOk);
+    $("#mSharesSub").textContent = `${fmt(S.sharesBad)} rechazados`;
+    $("#mBlocks").textContent = fmt(S.bloques);
+    $("#mHeight").textContent = fmt(S.altura);
+    $("#mXmr").textContent = S.xmr.toFixed(6);
+    $("#mUsd").textContent = usd(ganado);
+    $("#mCost").textContent = usd(S.coste);
+    $("#mCostH").textContent = `$${costeHora().toFixed(3)}/h`;
+    $("#mMargin").textContent = (margen >= 0 ? "+" : "−") + usd(Math.abs(margen));
+    $("#mMargin").style.color = margen >= 0 ? "var(--green)" : "var(--red)";
+
+    $("#bHeight").textContent = fmt(S.altura);
+    $("#bDiff").textContent = fmt(S.diff);
+    $("#bBar").style.width = S.prog.toFixed(1) + "%";
+    $("#bProg").textContent = S.prog.toFixed(1) + "%";
+    $("#bState").textContent = hr > 0 ? "buscando" : "en espera";
+
+    pintarWorkers();
+    dibujar();
+  }
+
+  /* ---------------- bucle ---------------- */
+  function loop() {
+    if (!S.activo) return;
+    const t0 = performance.now();
+    if (!S.pausado) tick(0.1 / S.speed);
+    render();
+    setTimeout(loop, Math.max(0, 100 - (performance.now() - t0)));
+  }
+
+  /* ---------------- control ---------------- */
+  function arrancar() {
+    S.wallet = $("#inWallet").value.trim() || "4A" + "x".repeat(93);
+    S.pool = $("#inPool").value;
+    S.region = $("#inRegion").value;
+    const n = +$("#inWorkers").value;
+
+    Object.assign(S, {
+      activo: true, pausado: false, fin: false,
+      inicio: Date.now(), pausaAcum: 0, pausaDesde: 0,
+      frame: 0, workers: [], log: [], hist: new Array(120).fill(0),
+      sharesOk: 0, sharesBad: 0, altura: 3284119, diff: 214000,
+      prog: 0, xmr: 0, coste: 0, bloques: 0,
+    });
+
+    for (let i = 0; i < n; i++) S.workers.push(nuevoWorker());
+    S.workers.forEach(w => { if (Math.random() < 0.5) w.region = S.region; });
+
+    $("#setup").classList.add("hidden");
+    $("#app").classList.remove("hidden");
+    $("#modal").classList.add("hidden");
+    $("#footPool").textContent = S.pool;
+    $("#statusPill").className = "status-pill";
+    $("#statusTxt").textContent = "Minando";
+    $("#btnPause").textContent = "⏸ Pausar";
+    $("#btnPause").disabled = false;
+    $("#btnStop").disabled = false;
+
+    log("daemon", "conectado al nodo local :18081", "info");
+    log("pool", `handshake con ${S.pool}`, "info");
+    log("cloud", `desplegando flota inicial (${n} instancias)`, "info");
+    toast("Operación iniciada · " + n + " workers", "ok");
+    loop();
+  }
+
+  function pausar() {
+    if (!S.activo || S.fin) return;
+    S.pausado = !S.pausado;
+    if (S.pausado) {
+      S.pausaDesde = Date.now();
+      $("#statusPill").className = "status-pill paused";
+      $("#statusTxt").textContent = "Pausado";
+      $("#btnPause").textContent = "▶ Reanudar";
+      log("ui", "operación pausada", "warn");
+    } else {
+      S.pausaAcum += Date.now() - S.pausaDesde;
+      $("#statusPill").className = "status-pill";
+      $("#statusTxt").textContent = "Minando";
+      $("#btnPause").textContent = "⏸ Pausar";
+      log("ui", "operación reanudada", "ok");
+    }
+  }
+
+  function detener() {
+    if (!S.activo || S.fin) return;
+    S.fin = true;
+    S.activo = false;
+    if (S.pausado) S.pausaAcum += Date.now() - S.pausaDesde;
+
+    const dur = uptimeMs();
+    const medio = dur > 0 ? (S.sharesOk * 0 + hrTotal()) : 0;
+    const ganado = S.xmr * PRECIO_XMR;
+    const margen = ganado - S.coste;
+
+    $("#rTime").textContent = reloj(dur);
+    $("#rRate").textContent = fmt(Math.round(medio)) + " H/s";
+    $("#rShares").textContent = fmt(S.sharesOk);
+    $("#rBlocks").textContent = fmt(S.bloques);
+    $("#rXmr").textContent = S.xmr.toFixed(6);
+    $("#rCost").textContent = usd(S.coste);
+    $("#rMargin").textContent = (margen >= 0 ? "+" : "−") + usd(Math.abs(margen));
+    $("#rMargin").style.color = margen >= 0 ? "var(--green)" : "var(--red)";
+
+    $("#statusPill").className = "status-pill stopped";
+    $("#statusTxt").textContent = "Detenido";
+    $("#btnPause").disabled = true;
+    $("#btnStop").disabled = true;
+    $("#modal").classList.remove("hidden");
+    log("ui", "operación detenida", "bad");
+  }
+
+  /* ---------------- eventos ---------------- */
+  $("#inWorkers").addEventListener("input", e => $("#wVal").textContent = e.target.value);
+  $("#btnStart").addEventListener("click", arrancar);
+  $("#btnPause").addEventListener("click", pausar);
+  $("#btnStop").addEventListener("click", detener);
+  $("#btnAgain").addEventListener("click", () => {
+    $("#modal").classList.add("hidden");
+    $("#app").classList.add("hidden");
+    $("#setup").classList.remove("hidden");
+  });
+
+  $("#btnAdd").addEventListener("click", () => {
+    if (!S.activo || S.workers.length >= 12) return toast("Límite de 12 workers", "warn");
+    S.workers.push(nuevoWorker());
+    log("cloud", "worker añadido manualmente", "info");
+    toast("Worker añadido", "ok");
+  });
+
+  $("#btnDel").addEventListener("click", () => {
+    if (!S.activo || S.workers.length <= 1) return toast("Mínimo 1 worker", "warn");
+    const w = S.workers.pop();
+    log("cloud", `worker ${w.tipo} en ${w.region} retirado`, "warn");
+    toast("Worker retirado", "warn");
+  });
+
+  $("#speedBox").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    S.speed = +b.dataset.s;
+    [...$("#speedBox").children].forEach(x => x.classList.toggle("on", x === b));
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "p" || e.key === "P") pausar();
+    if (e.key === "Escape" && S.activo) detener();
+  });
+
+  window.addEventListener("resize", () => { if (S.activo) dibujar(); });
+})();
+</script>
+</body>
+</html>
